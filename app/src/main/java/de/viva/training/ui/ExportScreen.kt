@@ -1,7 +1,5 @@
 package de.viva.training.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,12 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.viva.training.data.dto.ResultSetDto
 import de.viva.training.ui.components.GermanErrorDialog
 import de.viva.training.ui.components.formatDuration
 import de.viva.training.ui.components.formatKg
+import de.viva.training.util.AndroidClipboardGateway
 import de.viva.training.viewmodel.ExportViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,11 +50,8 @@ fun ExportScreen(
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val createDocument = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) viewModel.writeTo(uri)
-    }
+    val context = LocalContext.current
+    val clipboard = remember { AndroidClipboardGateway(context) }
     val result = state.result
 
     LaunchedEffect(state.message) {
@@ -80,14 +77,14 @@ fun ExportScreen(
             if (result != null && state.json != null) {
                 BottomAppBar {
                     Button(
-                        onClick = { createDocument.launch(state.fileName) },
+                        onClick = { viewModel.copyToClipboard(clipboard) },
                         enabled = !state.saving,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 8.dp)
                             .height(56.dp)
                     ) {
-                        Text(if (state.saving) "Wird gespeichert …" else "JSON-Datei speichern …")
+                        Text(if (state.saving) "Wird kopiert …" else "JSON in Zwischenablage kopieren")
                     }
                 }
             }
@@ -135,7 +132,7 @@ fun ExportScreen(
                             Text("Dauer: ${formatDuration(result.durationSeconds)}")
                             Text("RPE: ${result.rpe ?: "keine Angabe"}")
                             Text("Sitzungsnotiz: ${result.note?.ifBlank { "—" } ?: "—"}")
-                            Text("Dateiname: ${state.fileName}", style = MaterialTheme.typography.titleMedium)
+                            Text("Empfohlener Dateiname: ${state.fileName}", style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }
@@ -163,9 +160,8 @@ fun ExportScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Text(
-                            "Die JSON-Datei wird nur an dem von dir gewählten Ort gespeichert. " +
-                                "Lade sie anschließend manuell im Chat mit „viva-training“ hoch. " +
-                                "Es gibt keine automatische Synchronisation und keine Cloud-Anbindung.",
+                            "Das JSON wird nur in deine Zwischenablage kopiert. Füge den Text anschließend manuell im Chat mit „viva-training“ ein. " +
+                                "Die Zwischenablage ist systemweit verfügbar. Es gibt keine automatische Synchronisation und keine Cloud-Anbindung.",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(20.dp)
                         )

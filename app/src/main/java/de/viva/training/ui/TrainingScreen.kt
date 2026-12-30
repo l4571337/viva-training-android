@@ -44,6 +44,7 @@ import de.viva.training.data.local.TrainingSetEntity
 import de.viva.training.ui.components.ExerciseCard
 import de.viva.training.ui.components.FinishSessionDialog
 import de.viva.training.ui.components.GermanErrorDialog
+import de.viva.training.ui.components.KeepScreenOn
 import de.viva.training.ui.components.TimerCard
 import de.viva.training.ui.components.exerciseTarget
 import de.viva.training.ui.components.formatDuration
@@ -63,6 +64,9 @@ fun TrainingScreen(
     var showFailedDialog by rememberSaveable { mutableStateOf(false) }
     val plan = state.plan
     val session = state.data.session
+
+    // Nur eine gestartete, noch nicht abgeschlossene Einheit und nur im Vordergrund wach halten.
+    KeepScreenOn(enabled = session?.status == SessionStatus.IN_PROGRESS && !state.isFinal)
 
     LaunchedEffect(state.message) {
         state.message?.let {

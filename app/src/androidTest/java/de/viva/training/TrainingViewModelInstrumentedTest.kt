@@ -18,8 +18,9 @@ import de.viva.training.timer.TimerState
 import de.viva.training.viewmodel.TrainingViewModel
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,7 +68,7 @@ class TrainingViewModelInstrumentedTest {
             assertEquals(stored?.timerId, pauseIdentity.timerId)
             assertNotEquals("old-timer-id", pauseIdentity.timerId)
         } finally {
-            viewModel.viewModelScope.cancel()
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
             database.close()
         }
         Unit
@@ -96,7 +97,7 @@ class TrainingViewModelInstrumentedTest {
             assertNull(repository.getTimer())
             assertTrue(commander.restores.get() >= 2)
         } finally {
-            viewModel.viewModelScope.cancel()
+            viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
             database.close()
         }
         Unit

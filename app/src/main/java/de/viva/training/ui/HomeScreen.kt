@@ -1,7 +1,5 @@
 package de.viva.training.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -23,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -32,15 +31,20 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.viva.training.data.dto.SessionStatus
 import de.viva.training.ui.components.GermanErrorDialog
+import de.viva.training.util.AndroidClipboardGateway
 import de.viva.training.util.BerlinTime
 import de.viva.training.viewmodel.HomeViewModel
 import kotlinx.coroutines.delay
@@ -55,11 +59,10 @@ fun HomeScreen(
 ) {
     val state by viewModel.ui.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.importUri(uri)
-    }
+    val context = LocalContext.current
+    val clipboard = remember { AndroidClipboardGateway(context) }
+    var showImportDialog by rememberSaveable { mutableStateOf(false) }
+    var clipboardError by rememberSaveable { mutableStateOf<String?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshDate() }
     LaunchedEffect(Unit) {
@@ -75,8 +78,43 @@ fun HomeScreen(
         }
     }
 
-    fun launchImport() {
-        importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+    fun openImport() {
+        clipboardError = null
+        viewModel.dismissErrors()
+        viewModel.dismissMessage()
+        showImportDialog = true
+    }
+
+    fun readClipboard(): String? {
+        return try {
+            val text = clipboard.readText()
+            if (text.isNullOrBlank()) {
+                clipboardError = "Die Zwischenablage enthält keinen Text. Kopiere zuerst den vollständigen JSON-Plan."
+                null
+            } else {
+                clipboardError = null
+                viewModel.updateImportDraft(text)
+                text
+            }
+        } catch (_: Exception) {
+            clipboardError = "Die Zwischenablage konnte nicht gelesen werden. Bitte füge den JSON-Text manuell ein."
+            null
+        }
+    }
+
+    fun importClipboard() {
+        val text = readClipboard() ?: return
+        showImportDialog = false
+        viewModel.importJson(text)
+    }
+
+    fun importManualText() {
+        if (state.importDraft.isBlank()) {
+            clipboardError = "Füge zuerst den vollständigen JSON-Plan in das Textfeld ein."
+            return
+        }
+        showImportDialog = false
+        viewModel.importJson(state.importDraft)
     }
 
     Scaffold(
@@ -86,10 +124,10 @@ fun HomeScreen(
                 title = { Text("VIVA Training") },
                 actions = {
                     IconButton(
-                        onClick = ::launchImport,
+                        onClick = ::openImport,
                         enabled = !state.importing
                     ) {
-                        Icon(Icons.Default.UploadFile, contentDescription = "Trainingsplan als JSON importieren")
+                        Icon(Icons.Default.ContentPaste, contentDescription = "Trainingsplan als JSON-Text importieren")
                     }
                 }
             )
@@ -132,12 +170,12 @@ fun HomeScreen(
                                         style = MaterialTheme.typography.headlineSmall
                                     )
                                     Text(
-                                        "Importiere eine JSON-Datei vom Skill „viva-training“. " +
+                                        "Kopiere den JSON-Plan vom Skill „viva-training“ und füge ihn über die Zwischenablage oder als Text ein. " +
                                             "Es werden ausschließlich Sitzungen mit dem heutigen Datum angezeigt.",
                                         style = MaterialTheme.typography.bodyLarge
                                     )
-                                    Button(onClick = ::launchImport, modifier = Modifier.height(56.dp)) {
-                                        Text("Trainingsplan importieren")
+                                    Button(onClick = ::openImport, modifier = Modifier.height(56.dp)) {
+                                        Text("Trainingsplan als Text importieren")
                                     }
                                 }
                             }
@@ -221,19 +259,84 @@ fun HomeScreen(
                         }
                         item {
                             OutlinedButton(
-                                onClick = ::launchImport,
+                                onClick = ::openImport,
                                 enabled = !state.importing,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(52.dp)
                             ) {
-                                Text("Anderen oder aktualisierten Plan importieren")
+                                Text("Anderen oder aktualisierten Plan als Text importieren")
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showImportDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!state.importing) showImportDialog = false
+            },
+            title = { Text("JSON-Plan importieren") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        "Kopiere den vollständigen Plan aus „viva-training“. Du kannst ihn direkt aus der Zwischenablage importieren oder hier als Text einfügen.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = state.importDraft,
+                        onValueChange = {
+                            viewModel.updateImportDraft(it)
+                            clipboardError = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp),
+                        label = { Text("JSON-Text") },
+                        placeholder = { Text("JSON hier einfügen …") },
+                        minLines = 8,
+                        maxLines = 12,
+                        enabled = !state.importing
+                    )
+                    clipboardError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
+                    }
+                    Button(
+                        onClick = ::importClipboard,
+                        enabled = !state.importing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                    ) {
+                        Text("Aus Zwischenablage importieren")
+                    }
+                    if (state.importing) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = ::importManualText,
+                    enabled = !state.importing,
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Text("Text importieren")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showImportDialog = false },
+                    enabled = !state.importing,
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Text("Abbrechen")
+                }
+            }
+        )
     }
 
     GermanErrorDialog(

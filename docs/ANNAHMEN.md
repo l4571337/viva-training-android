@@ -2,15 +2,26 @@
 
 ## JSON und Validierung
 
-- Alle in den Schemas genannten Felder müssen in der Importdatei vorhanden sein. Optionale Texte/Zahlen dürfen den Wert `null` haben; ein fehlender Schlüssel ist nicht dasselbe wie `null`.
+- Alle in den Schemas genannten Felder müssen im importierten JSON-Text vorhanden sein. Optionale Texte/Zahlen dürfen den Wert `null` haben; ein fehlender Schlüssel ist nicht dasselbe wie `null`.
 - `unit` und `location` werden als Text bzw. nullable Text gespeichert, `programWeek` als positive Ganzzahl oder `null`. `sessionId`, `date` und Übungs-`name` dürfen nicht leer sein.
 - Das Datum wird strikt als `uuuu-MM-dd` gelesen. Dadurch werden auch unmögliche Daten wie der 30. Februar abgelehnt.
-- Die Übungen müssen in der Datei bereits in aufsteigender, lückenloser Reihenfolge ab Index 0 stehen. Die App vergibt keine Indizes neu und verändert `sessionId` nicht.
+- Die Übungen müssen im JSON-Text bereits in aufsteigender, lückenloser Reihenfolge ab Index 0 stehen. Die App vergibt keine Indizes neu und verändert `sessionId` nicht.
 - `workSeconds == null` definiert eine Wiederholungsübung; ein positiver Wert definiert eine Zeitübung. Die jeweils anderen Felder müssen den vorgegebenen `null`-Regeln entsprechen.
 - Geplante Gewichte sind endlich und nichtnegativ. `restSeconds` ist positiv oder `null`. Anleitungslinks werden auf absolute http/https-Adressen beschränkt.
-- Aus technischen Schutzgründen akzeptiert der Dateileser maximal 2 MiB pro Importdatei.
+- Aus technischen Schutzgründen akzeptiert der Textimport maximal 2 MiB UTF-8-JSON. Die Prüfung erfolgt vor dem Parsen und vor jeder Room-Schreiboperation.
 - `sessionId` ist global eindeutig. Zusätzlich wird höchstens ein Plan pro Datum gespeichert, damit die Vorgabe „die heutige Sitzung“ eindeutig bleibt. Konflikte über ID **oder Datum** erfordern die ausdrückliche Ersetzen-Bestätigung. Room löscht dabei über Foreign Keys die alten Sitzungen und Eingaben kaskadierend.
-- Jede Importgeneration erhält eine interne Planrevision. Die Ersetzen-Bestätigung ist an ID, Datum und Revision des gewarnten Konflikts gebunden; auch direkte Repository-Aufrufe benötigen bei einem Konflikt diesen Stempel. Verspätete Schreib- oder Timeraktionen mit alter Revision werden verworfen; Import und finale Exportprüfung verwenden denselben Mutex. Die Importtransaktion liefert den tatsächlich gelöschten Timer an die UI zurück.
+- Jede Importgeneration erhält eine interne Planrevision. Die Ersetzen-Bestätigung ist an ID, Datum und Revision des gewarnten Konflikts gebunden; auch direkte Repository-Aufrufe benötigen bei einem Konflikt diesen Stempel. Verspätete Schreib- oder Timeraktionen mit alter Revision werden verworfen; Import, finale Exportprüfung und das tatsächliche Clipboard-Schreiben verwenden denselben Mutex. Die Importtransaktion liefert den tatsächlich gelöschten Timer an die UI zurück.
+
+## Clipboard und Bedienung
+
+- Die aktuelle Oberfläche verwendet ausschließlich JSON-Text: Der Plan wird aus der Zwischenablage oder einem Textfeld importiert, das Ergebnis über **JSON in Zwischenablage kopieren** ausgegeben. Es gibt keine `OpenDocument`- oder `CreateDocument`-Launcher mehr.
+- `ClipboardGateway` kapselt den Android-Zugriff. Die ViewModels erhalten beziehungsweise prüfen JSON-Text und bleiben von der konkreten Clipboard-Implementierung getrennt. Der Export übergibt einen `ClipboardWriter` als Callback, damit die Plattformoperation in derselben Transaktionssperre wie die Prüfung liegt.
+- Vor dem Kopieren wird der lokale Ergebnisstand erneut mit der angezeigten JSON-Fassung verglichen. Prüfung und synchroner Clipboard-Write laufen auf dem Main-Thread innerhalb desselben `fileTransactionMutex`; ein Reimport kann nicht zwischen diesen beiden Schritten abgeschlossen werden. Bei einer Änderung wird das Kopieren abgelehnt und die Zusammenfassung muss erneut geöffnet werden.
+- Beim Lesen wird nur `ClipData.Item.text` verwendet, nicht `coerceToText`. URI- und Intent-Clips werden abgelehnt und lösen keinen ContentProvider-Zugriff aus.
+- Schreiben erfordert eine `RESUMED`-Activity mit Fensterfokus. Nach `setPrimaryClip` wird der Literaltext aus dem Clip zurückgelesen; nur eine Übereinstimmung gilt als Erfolg. Bei Fokusverlust oder fehlendem Readback erscheint eine deutsche Wiederholungsmeldung, niemals eine Erfolgsmeldung.
+- Der Importentwurf steht in `HomeUiState` im ViewModel, nicht in `rememberSaveable` oder einem `SavedStateHandle`. Er übersteht Rotation, wird nach erfolgreichem Import geleert und ist nach Prozessneustart bewusst leer. Dadurch werden auch Entwürfe nahe dem 2-MiB-Limit nicht in die größenbeschränkte Saved-State-Binder-Transaktion geschrieben.
+- Die Zwischenablage ist systemweit verfügbar. Der Nutzer kopiert Trainingsdaten daher ausdrücklich selbst; die App überträgt nichts automatisch und schreibt über diese Oberfläche keine Ergebnisdatei.
+- `PlanFileReader`, `ResultFileWriter` und ihre Tests sind Bestände der früheren Dateivariante. Sie werden von der aktuellen Oberfläche nicht aufgerufen und sind keine zusätzliche Import- oder Exportoption.
 
 ## Training und Ergebnis
 
@@ -22,15 +33,15 @@
 - Die Sitzungsdauer ist die Differenz der ISO-8601-Zeitpunkte mit Offset und umfasst Pausen sowie Zeit im Hintergrund. Timer selbst verwenden dagegen `elapsedRealtime`.
 - Ein abgeschlossener Export erfordert einen Start. Ein ohne Start als ausgefallen markierter Plan besitzt keine Sitzungszeilen für Satz-Eingaben; der Mapper erzeugt trotzdem alle geplanten Übungen und Sätze mit `completed = false`.
 - Gestartete Sitzungen benötigen vollständige lokale Übungs- und Satzzeilen. Fehlende Daten werden als Fehler gemeldet und nicht als „Nicht ausgeführt“ interpretiert. `ResultValidator` prüft zusätzlich ISO-Offsets, Zeitdifferenz, Statusableitung und sämtliche Wertebereiche vor jeder JSON-Kodierung.
-- Der Export überschreibt keine nichtleeren Content-Ziele. File-Ziele werden zuerst vollständig in eine temporäre Datei geschrieben und danach atomar verschoben; ein Fehler lässt das alte Ziel unverändert. Content-Ziele verwenden eine einzige Gateway-Operation mit verpflichtenden Metadaten, `rw` ohne vorheriges Abschneiden und exklusivem `tryLock`; die Leerprüfung und das Schreiben erfolgen unter demselben Lock. Fehlende Metadaten, null/unlesbare Ziele, fehlende Lock-Unterstützung oder ein Race werden fail-closed mit einer deutschen Meldung abgelehnt. Da Android keinen generischen atomaren Replace für einzelne Document-URIs bietet, ist die Provider-Garantie ausdrücklich Teil der Exportvoraussetzung.
 
-## Timer und Android
+## Timer, Bildschirm und Android
 
 - Der Dienst nutzt `foregroundServiceType="specialUse"`, weil ein sportlicher Übungs-/Pausentimer keinem zweckgebundenen Standardtyp wie Medienwiedergabe oder Datensynchronisation entspricht. Manifest und Play Console müssen diesen Zweck bei einer Veröffentlichung erklären und prüfen lassen.
 - Es gibt keine Boot-Berechtigung und keine Exakt-Alarm-Berechtigung. Der Dienst wird aus sichtbaren Nutzeraktionen gestartet und von Android mit `START_STICKY` neu gestartet, sofern das System ihn beendet.
 - Laufende Endzeiten werden monoton gespeichert. Der Dienst schreibt Zustandswechsel und die verbleibende Sekunde in Room. Ein Prozessneustart verändert `elapsedRealtime` nicht. Eine persistente Kernel-`boot_id` erkennt Geräte-Neustarts; dann dient die Wanduhr-Endzeit als Fallback. Ist die Boot-ID fehlend oder nicht eindeutig lesbar, wird ebenfalls konservativ die Wanduhr verwendet, statt monotone Werte unterschiedlicher Boots zu vermischen.
 - Jeder Timer-Start besitzt eine `TimerIdentity` aus `sessionId`, Planrevision und einer zufälligen `timerId`. Alle aktiven Service-Kommandos müssen diese Identität vollständig treffen; Benachrichtigungsaktionen enthalten sie ebenfalls. Die ViewModel-Aktionen laufen über eine FIFO-Warteschlange; die neue ID wird synchron beim Klick erzeugt, damit sofort folgende Pause-/Skip-/+15-s-Aktionen nicht die alte ID treffen. Automatische Timeränderungen und Trainingsänderungen committen gemeinsam in Room.
 - Service-Kommandos und Ticks laufen serialisiert und ihre Revisionsprüfung sowie Schreibzugriffe in derselben Room-Transaktion. `stopSelfResult(startId)` verhindert, dass ein alter Stop einen neueren Start abbricht. Finish-Zustand und ein unabhängiger dauerhafter Outbox-Eintrag entstehen gemeinsam. SKIP oder ein neuer Timer löscht diesen Auftrag nicht; ein Reimport storniert ihn für die ersetzte Sessiongeneration. Planrevision, Signalausgabe und Bestätigung laufen in einer serialisierten Transaktion. Ein Abbruch vor dem Commit lässt den Auftrag pending; nach Ton vor Commit ist eine Wiederholung möglich. Die Finish-Benachrichtigung bleibt bis „Schließen“ oder einem neuen Start erhalten.
+- `KeepScreenOn` setzt `FLAG_KEEP_SCREEN_ON` nur für eine gestartete, nicht abgeschlossene Sitzung in der geöffneten Trainingsansicht und nur im `RESUMED`-Zustand. Bei `ON_PAUSE`, beim Verlassen der Composition oder nach Abschluss wird das Flag entfernt. Es gibt keinen Wake Lock und keine zusätzliche Berechtigung; der Timer läuft trotzdem im Hintergrund weiter.
 - Ton und Vibration sind zusätzliche Signale. Stummschaltung, fehlende Vibration-Hardware, Energieoptimierung oder Systementscheidungen können ihre Wahrnehmung beeinflussen.
 - `minSdk 26` vermeidet Desugaring für `java.time`; `targetSdk 35` berücksichtigt Laufzeit-Benachrichtigungsberechtigung und typisierte Vordergrunddienste.
 

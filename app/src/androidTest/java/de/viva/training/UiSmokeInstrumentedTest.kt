@@ -6,26 +6,31 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import android.provider.MediaStore
-import androidx.compose.ui.graphics.asAndroidBitmap
+import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import de.viva.training.data.PlanJson
+import de.viva.training.data.dto.PlanFileDto
+import de.viva.training.util.AndroidClipboardGateway
 import de.viva.training.util.BerlinTime
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
 import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
 class UiSmokeInstrumentedTest {
@@ -53,19 +58,30 @@ class UiSmokeInstrumentedTest {
 
         try {
             waitForText("Heute kein Training geplant")
+            assertKeepScreenOn(false)
             capture(context, "empty")
             val plan = PlanJson.parse(
                 app.assets.open("fixtures/viva-plan-2026-01-12.json").bufferedReader().use { it.readText() }
             ).copy(sessionId = sessionId, date = today)
-            runBlocking { app.repository.importPlan(plan, importedAtEpochMillis = 1000L) }
+            val planJson = Json.encodeToString(PlanFileDto.serializer(), plan)
+            composeRule.activityRule.scenario.onActivity { activity ->
+                AndroidClipboardGateway(activity).writeText(planJson, "viva-ui-plan")
+            }
+            composeRule.onNodeWithText("Trainingsplan als Text importieren").performClick()
+            waitForText("JSON-Plan importieren")
+            capture(context, "import")
+            composeRule.onNodeWithText("Aus Zwischenablage importieren").performClick()
+            waitForText("Training öffnen")
             imported = true
 
-            waitForText("Training öffnen")
             capture(context, "home")
             composeRule.onNodeWithText("Training öffnen").performClick()
             waitForText("Training starten")
+            assertKeepScreenOn(false)
             composeRule.onNodeWithText("Training starten").performClick()
             waitForText("Kniebeuge mit Langhantel")
+            composeRule.waitForIdle()
+            assertKeepScreenOn(true)
             composeRule.waitUntil(10_000L) {
                 composeRule.onAllNodesWithText("Training gestartet.", useUnmergedTree = true)
                     .fetchSemanticsNodes()
@@ -75,15 +91,43 @@ class UiSmokeInstrumentedTest {
 
             composeRule.activityRule.scenario.recreate()
             waitForText("Kniebeuge mit Langhantel")
+            composeRule.waitForIdle()
+            assertKeepScreenOn(true)
+            composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            assertKeepScreenOn(false)
+            composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            composeRule.waitForIdle()
+            assertKeepScreenOn(true)
+
+            // Auch das Verlassen bei weiter aktivem Training muss das Flag sofort entfernen.
+            composeRule.onNodeWithContentDescription("Zurück zur Tagesansicht").performClick()
+            waitForText("Training fortsetzen")
+            composeRule.waitForIdle()
+            assertKeepScreenOn(false)
+            composeRule.onNodeWithText("Training fortsetzen").performClick()
+            waitForText("Kniebeuge mit Langhantel")
+            composeRule.waitForIdle()
+            assertKeepScreenOn(true)
+
             composeRule.onAllNodesWithText("Satz 1")[0].performScrollTo()
             capture(context, "sets")
             composeRule.onNodeWithText("Training abschließen").performClick()
             waitForText("Verbindlich speichern")
             composeRule.onNodeWithText("Verbindlich speichern").performClick()
             waitForText("Zusammenfassung & Export")
+            composeRule.waitForIdle()
+            assertKeepScreenOn(false)
             composeRule.onNodeWithText("Zusammenfassung & Export").performClick()
             waitForText("Zusammenfassung vor dem Export")
+            assertKeepScreenOn(false)
             capture(context, "export")
+            composeRule.onNodeWithText("JSON in Zwischenablage kopieren").performClick()
+            waitForText("wurde in die Zwischenablage kopiert", substring = true)
+            composeRule.activityRule.scenario.onActivity { activity ->
+                val copied = AndroidClipboardGateway(activity).readText()
+                assertTrue(copied?.contains("viva-training-result@1") == true)
+                assertTrue(copied?.contains(sessionId) == true)
+            }
         } finally {
             runBlocking {
                 val timer = app.database.timerDao().get()
@@ -94,18 +138,30 @@ class UiSmokeInstrumentedTest {
         Unit
     }
 
-    private fun waitForText(text: String) {
+    private fun assertKeepScreenOn(expected: Boolean) {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            val actual = activity.window.attributes.flags and
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+            if (expected) {
+                assertTrue(actual, "FLAG_KEEP_SCREEN_ON sollte gesetzt sein")
+            } else {
+                assertFalse(actual, "FLAG_KEEP_SCREEN_ON sollte entfernt sein")
+            }
+        }
+    }
+
+    private fun waitForText(text: String, substring: Boolean = false) {
         composeRule.waitUntil(10_000L) {
-            composeRule.onAllNodesWithText(text, useUnmergedTree = true)
+            composeRule.onAllNodesWithText(text, substring = substring, useUnmergedTree = true)
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
-        composeRule.onNodeWithText(text, useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithText(text, substring = substring, useUnmergedTree = true).assertIsDisplayed()
     }
 
     private fun capture(context: Context, name: String) {
         composeRule.waitForIdle()
-        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val fileName = "viva-ui-$name.png"
         File(context.cacheDir, fileName).outputStream().use { output ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)

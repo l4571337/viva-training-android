@@ -21,13 +21,13 @@ object PlanJson {
     } catch (error: SerializationException) {
         throw PlanImportException(
             listOf(
-                "Die JSON-Datei ist ungültig oder unvollständig. Prüfe Pflichtfelder, Feldnamen und Datentypen.",
+                "Der JSON-Text ist ungültig oder unvollständig. Prüfe Pflichtfelder, Feldnamen und Datentypen.",
                 "Technische Details: ${error.message?.lineSequence()?.firstOrNull().orEmpty()}"
             )
         )
     } catch (error: IllegalArgumentException) {
         throw PlanImportException(
-            listOf("Die JSON-Datei konnte nicht gelesen werden: ${error.message.orEmpty()}")
+            listOf("Der JSON-Text konnte nicht gelesen werden: ${error.message.orEmpty()}")
         )
     }
 }

@@ -1,7 +1,5 @@
 package de.viva.training.viewmodel
 
-import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,7 +8,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import de.viva.training.data.ResultJson
 import de.viva.training.data.TrainingRepository
 import de.viva.training.data.dto.ResultFileDto
-import de.viva.training.data.file.ResultFileWriter
+import de.viva.training.util.ClipboardWriter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,8 +31,7 @@ data class ExportUiState(
 
 class ExportViewModel(
     private val sessionId: String,
-    private val repository: TrainingRepository,
-    private val fileWriter: ResultFileWriter
+    private val repository: TrainingRepository
 ) : ViewModel() {
     private val _ui = MutableStateFlow(ExportUiState())
     val ui: StateFlow<ExportUiState> = _ui.asStateFlow()
@@ -52,27 +50,48 @@ class ExportViewModel(
         }
     }
 
-    fun writeTo(uri: Uri) {
-        val json = _ui.value.json ?: return
+    /**
+     * Validierung und tatsächliches Clipboard-Schreiben laufen in derselben Repository-Kritischen-Sektion.
+     * viewModelScope startet auf Main; der synchrone Writer wird daher vor dem Loslassen des Mutex auf Main aufgerufen.
+     */
+    fun copyToClipboard(writer: ClipboardWriter) {
+        val expected = _ui.value.json
+        if (expected == null) {
+            _ui.update { it.copy(error = "Es ist kein Ergebnis zum Kopieren vorhanden.") }
+            return
+        }
         if (_ui.value.saving) return
+        val fileName = _ui.value.fileName
         _ui.update { it.copy(saving = true, error = null, message = null) }
         viewModelScope.launch {
             try {
-                val name = withContext(Dispatchers.IO) {
-                    repository.writeResultIfCurrent(sessionId, json) { currentJson ->
-                        fileWriter.write(uri, currentJson)
+                repository.writeResultIfCurrent(sessionId, expected) { currentJson ->
+                    if (!writer.writeText(currentJson, fileName)) {
+                        throw IllegalStateException(
+                            "Die Zwischenablage konnte nicht beschrieben werden. " +
+                                "Bringe VIVA Training in den Vordergrund und versuche es erneut."
+                        )
                     }
+                    currentJson
                 }
                 _ui.update {
                     it.copy(
-                        saving = false,
-                        message = "Datei „$name“ wurde gespeichert. Es fand keine automatische Synchronisation statt."
+                        message = "JSON „$fileName“ wurde in die Zwischenablage kopiert und überprüft. " +
+                            "Füge den Text manuell im Chat mit „viva-training“ ein; " +
+                            "es fand keine automatische Synchronisation statt."
                     )
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 _ui.update {
-                    it.copy(saving = false, error = error.message ?: "Die Datei konnte nicht gespeichert werden.")
+                    it.copy(
+                        error = error.message
+                            ?: "Das JSON konnte nicht in die Zwischenablage kopiert werden."
+                    )
                 }
+            } finally {
+                _ui.update { it.copy(saving = false) }
             }
         }
     }
@@ -82,14 +101,12 @@ class ExportViewModel(
 
     companion object {
         fun factory(
-            context: Context,
             repository: TrainingRepository,
             sessionId: String
         ): ViewModelProvider.Factory {
-            val appContext = context.applicationContext
             return viewModelFactory {
                 initializer {
-                    ExportViewModel(sessionId, repository, ResultFileWriter(appContext.contentResolver))
+                    ExportViewModel(sessionId, repository)
                 }
             }
         }

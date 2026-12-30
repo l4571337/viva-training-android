@@ -118,7 +118,7 @@ fun VivaApp(repository: TrainingRepository, modifier: Modifier = Modifier) {
                 val sessionId = checkNotNull(entry.arguments?.getString("sessionId"))
                 val viewModel: ExportViewModel = viewModel(
                     key = "export-$sessionId",
-                    factory = ExportViewModel.factory(context, repository, sessionId)
+                    factory = ExportViewModel.factory(repository, sessionId)
                 )
                 ExportScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
             }

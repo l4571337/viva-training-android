@@ -1,20 +1,21 @@
-# VIVA Training
 
-Native Android-App für den lokalen Dateiaustausch mit dem Skill **viva-training**. Die Oberfläche ist vollständig deutsch und für die Bedienung auf einem Google Pixel 7 (1080 × 2400 px, 420 dpi) ausgelegt. Sie skaliert Schriften und Touchtargets mit den Android-Einstellungen.
+Native Android-App für den lokalen JSON-Texttausch mit dem Skill **viva-training**. Die Oberfläche ist vollständig deutsch und für die Bedienung auf einem Google Pixel 7 (1080 × 2400 px, 420 dpi) ausgelegt. Sie skaliert Schriften und Touchtargets mit den Android-Einstellungen.
 
 ## Funktionsumfang
 
-- Import von `viva-plan-JJJJ-MM-TT.json` über den Android-Dialog **OpenDocument**
-- strenge Validierung von `viva-training-plan@1` vor jeder Room-Schreiboperation
+- Import von `viva-training-plan@1` als JSON-Text direkt aus der Zwischenablage oder aus einem Textfeld
+- Export von `viva-training-result@1` durch **JSON in Zwischenablage kopieren**
+- keine Datei-Dialoge in der aktuellen Bedienung: weder **OpenDocument** noch **CreateDocument**
+- strenge Validierung vor jeder Room-Schreiboperation
 - ausschließlich Anzeige der Sitzung mit dem heutigen Datum in **Europe/Berlin**
 - lokale Sitzungserfassung mit Room: Sätze, Gewicht, Wiederholungen/Sekunden, RIR, Technik, Schmerz und Notizen
 - automatischer Übungs- und Pausentimer als Foreground Service, auch bei gesperrtem Bildschirm
-- rotations- und prozessfeste Eingaben und Timerzustand
+- Bildschirm bleibt nur während einer geöffneten, aktiven Trainingseinheit im Vordergrund wach
+- rotations- und prozessfeste Trainingseingaben und Timerzustand; Importentwürfe überleben Rotation, müssen nach einem Prozessneustart aber erneut eingefügt werden
 - Abschluss als **Abgeschlossen** oder **Ausgefallen**
-- geprüfte Zusammenfassung und manueller Export von `viva-result-JJJJ-MM-TT.json` über **CreateDocument**
-- Export von `viva-training-result@1`, einschließlich aller übersprungenen Übungen und aller geplanten Sätze
+- geprüfte Zusammenfassung vor dem Kopieren, einschließlich aller übersprungenen Übungen und aller geplanten Sätze
 
-Es gibt **kein Backend, keine Konten, keine Werbung, kein Analytics, keine INTERNET-Berechtigung und keine Google-Sheets-/Drive-Anbindung**. Android-Backup ist deaktiviert. Eine Ergebnisdatei wird nicht automatisch synchronisiert.
+Es gibt **kein Backend, keine Konten, keine Werbung, kein Analytics, keine INTERNET-Berechtigung und keine Google-Sheets-/Drive-Anbindung**. Android-Backup ist deaktiviert. Ein Ergebnis-JSON wird nicht automatisch synchronisiert.
 
 ## SDK- und Build-Voraussetzungen
 
@@ -44,17 +45,20 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:assembleRelease
 ```
 
-Der Release-Build ist minified. Für eine Veröffentlichung sind eine eigene Signaturkonfiguration und eine Prüfung der Play-Richtlinie für `specialUse`-Foreground-Services erforderlich; es ist bewusst keine Signatur oder Veröffentlichung vorkonfiguriert.
+Falls Gradle das Android-SDK nicht findet, setze `ANDROID_HOME` und `ANDROID_SDK_ROOT` auf das SDK-Verzeichnis oder lege eine lokale `local.properties` an. Letztere darf nicht committed werden.
+
+Der Release-Build ist minified. Für eine Veröffentlichung sind eine eigene Signaturkonfiguration und eine Prüfung der Play-Richtlinie für `specialUse`-Foreground-Services erforderlich; es ist bewusst keine produktive Signatur oder Veröffentlichung vorkonfiguriert. Die separat erzeugte Test-APK verwendet den lokalen Android-Debug-Schlüssel und ist keine Produktivsignatur.
 
 ## 1. Plan importieren
 
-1. Vom Skill **viva-training** eine UTF-8-JSON-Datei mit Schema `viva-training-plan@1` erhalten.
-2. In der App oben rechts das Import-Symbol oder **Trainingsplan importieren** wählen.
-3. Die Datei im Systemdialog **OpenDocument** auswählen.
-4. Bei Validierungsfehlern erscheint eine deutsche Meldung. Ein defekter Plan wird nicht gespeichert.
-5. Bei gleicher `sessionId` **oder** gleichem Datum erscheint eine Warnung. Vorhandene Pläne und alle zugehörigen lokalen Ergebnisse werden nur nach Auswahl von **Endgültig ersetzen** gelöscht und ersetzt.
+1. Vom Skill **viva-training** den vollständigen JSON-Text mit Schema `viva-training-plan@1` kopieren.
+2. In der App oben rechts das Einfüge-Symbol oder **Trainingsplan als Text importieren** wählen.
+3. **Aus Zwischenablage importieren** wählen. Alternativ den JSON-Text in das Textfeld einfügen und **Text importieren** wählen.
+4. Bei Validierungsfehlern erscheint eine deutsche Meldung. Ein defekter oder leerer Text wird nicht gespeichert. Der Import ist auf 2 MiB UTF-8-Text begrenzt.
+5. Der Textentwurf liegt nur im ViewModel und nicht im Android-Saved-State. Er übersteht eine Rotation; nach einem Prozessneustart ist er bewusst leer und muss erneut eingefügt werden. So kann auch ein fast 2 MiB großer Entwurf keine Binder-Transaktion sprengen.
+6. Bei gleicher `sessionId` **oder** gleichem Datum erscheint eine Warnung. Vorhandene Pläne und alle zugehörigen lokalen Ergebnisse werden nur nach Auswahl von **Endgültig ersetzen** gelöscht und ersetzt.
 
-Die App zeigt danach ausschließlich eine Sitzung, deren inneres Feld `date` dem heutigen Datum in Europe/Berlin entspricht. Der Dateiname allein steuert die Anzeige nicht. Bei keinem Treffer steht dort **Heute kein Training geplant**. Es gibt absichtlich keinen Datums-, Wochen- oder Einheitswähler.
+Die App zeigt danach ausschließlich eine Sitzung, deren inneres Feld `date` dem heutigen Datum in Europe/Berlin entspricht. Ein Dateiname steuert die Anzeige nicht. Bei keinem Treffer steht dort **Heute kein Training geplant**. Es gibt absichtlich keinen Datums-, Wochen- oder Einheitswähler.
 
 ### Beispiele
 
@@ -63,7 +67,7 @@ Unter `examples/` und `app/src/main/assets/fixtures/` liegen:
 - `viva-plan-2026-01-12.json`
 - `viva-result-2026-01-12.json`
 
-Das Beispiel ist realistisch, hat aber ein festes Datum. Für einen heutigen Test eine Kopie erstellen, das innere `date` auf das heutige Berlin-Datum setzen, eine neue eindeutige `sessionId` vergeben und die Datei passend benennen. Nicht lediglich den Dateinamen ändern. Die Links unter `example.com` sind reservierte Fixture-Adressen und keine echten Übungsanleitungen.
+Das Beispiel ist realistisch, hat aber ein festes Datum. Für einen heutigen Test den Inhalt kopieren, das innere `date` auf das heutige Berlin-Datum setzen und eine neue eindeutige `sessionId` vergeben. Die Dateinamen dienen nur der Ablage der Beispiele. Die Links unter `example.com` sind reservierte Fixture-Adressen und keine echten Übungsanleitungen.
 
 ## 2. Training durchführen
 
@@ -77,17 +81,25 @@ Das Beispiel ist realistisch, hat aber ein festes Datum. Für einen heutigen Tes
 
 Beim ersten Timer-Hinweis kann Android 13+ nach der Benachrichtigungsberechtigung fragen. Ohne Erlaubnis kann der Vordergrunddienst weiterlaufen, das System kann seine Benachrichtigung aber ausblenden. Ton/Vibration hängen zusätzlich von Geräteeinstellungen und Hardware ab.
 
+**Bildschirmwachhaltung:** Solange eine gestartete, nicht abgeschlossene Einheit in der Trainingsansicht geöffnet und die Activity im Vordergrund (`RESUMED`) ist, verhindert `FLAG_KEEP_SCREEN_ON` das automatische Ausschalten. Beim Verlassen der Ansicht, bei Hintergrundwechsel oder nach Abschluss wird das Flag entfernt. Es wird kein Wake Lock und keine zusätzliche Berechtigung verwendet. Der Timer selbst läuft unabhängig davon als Foreground Service weiter.
+
 Die monotone Zeitbasis ist `SystemClock.elapsedRealtime`. Endzeiten und Pausenstates liegen in Room. Nach Rotation oder Prozessneustart wird der Zustand wiederhergestellt. Jeder Timer-Start erhält eine eigene `TimerIdentity` aus `sessionId`, interner Planrevision und zufälliger `timerId`; die ID wird bereits beim Klick erzeugt und von der FIFO-Warteschlange für sofort folgende Aktionen verwendet. Trainingsänderung und automatischer Timerstart oder Timerabbruch werden in derselben Room-Transaktion gespeichert. Der Service validiert Revision, Sitzungsstatus und Identität ebenfalls transaktional und verwirft veraltete Kommandos. Finish-Signale liegen in einer unabhängigen dauerhaften Outbox; Timer-Ersetzung oder SKIP löscht einen ausstehenden Auftrag nicht, ein Reimport storniert ihn dagegen generationsbezogen. Leere oder Whitespace-Timer-IDs werden beim Restore und vor jeder Signalausgabe verworfen. Ein restaurierter FINISHED-Altstand ohne Outbox-Eintrag wird als bereits bestätigt markiert, damit kein alter Alarm erneut auslöst; ein tatsächlich vorhandener Pending-Auftrag bleibt erhalten. Nach einem vollständigen Geräteneustart dient die zusätzlich gespeicherte Wanduhr-Endzeit als Fallback, weil `elapsedRealtime` dann neu beginnt. Ist die Boot-ID nicht eindeutig lesbar, wird ebenfalls konservativ die Wanduhr verwendet.
 
-## 3. Abschließen und exportieren
+## 3. Abschließen und als Text kopieren
 
 1. **Training abschließen** wählen.
 2. Status **Abgeschlossen** oder **Ausgefallen**, optionales RPE (0–10) und Sitzungsnotiz erfassen.
 3. Die Zusammenfassung prüft Datum, `sessionId`, Start/Ende/Dauer, RPE sowie jede Übung und jeden Satz.
-4. **JSON-Datei speichern …** wählen und im Systemdialog **CreateDocument** einen Ort bestätigen. Bei einem bereits nichtleeren Content-URI-Ziel einen **neuen Dateinamen** wählen; vorhandene Ergebnisse werden nicht überschrieben.
-5. Die entstandene `viva-result-JJJJ-MM-TT.json` anschließend **manuell** im Chat mit **viva-training** hochladen.
+4. **JSON in Zwischenablage kopieren** wählen. Vor dem Kopieren prüft die App erneut, ob der angezeigte Trainingsstand noch aktuell ist.
+5. Den kopierten Text anschließend **manuell** im Chat mit **viva-training** einfügen. Der empfohlene Dateiname `viva-result-JJJJ-MM-TT.json` wird nur angezeigt, falls du den Text extern als Datei ablegen möchtest.
 
-Eine noch laufende Sitzung kann nicht exportiert werden. „Abgeschlossen“ erfordert einen Trainingsstart. „Ausgefallen“ kann ohne Start gespeichert werden; dann sind Start, Ende und Dauer `null`. Wurde bereits trainiert und die Einheit später als ausgefallen markiert, bleiben die tatsächlich erfassten Zeiten erhalten. File-Ziele werden über eine temporäre Datei und atomares Verschieben ersetzt; schlägt das Schreiben fehl, bleibt eine vorhandene Datei unverändert. Content-Ziele werden nur über eine einzige gesperrte Gateway-Operation beschrieben: Metadaten müssen vorhanden sein, der Provider muss `rw` und `tryLock` unterstützen, und die Leerprüfung erfolgt unter dem Lock ohne vorheriges Abschneiden. Fehlt eine dieser Garantien, bricht die App mit einer deutschen Meldung ab, statt ein möglicherweise vorhandenes Ergebnis zu überschreiben.
+Die erneute Ergebnisprüfung und das eigentliche Clipboard-Schreiben laufen in derselben Repository-Sperre auf dem Main-Thread. Ein bestätigter Reimport kann daher nicht zwischen Prüfung und Kopieren dazwischenkommen. Das Android-Gateway verlangt eine fortgesetzte, fokussierte Activity und liest den geschriebenen Literaltext zur Bestätigung zurück; ohne Fokus oder Readback erscheint ein deutscher Wiederholungsfehler statt einer Erfolgsmeldung. Beim Lesen werden ausschließlich `ClipData.Item.text` berücksichtigt – URI- und Intent-Clips werden nicht über einen ContentProvider aufgelöst.
+
+Eine noch laufende Sitzung kann nicht exportiert werden. „Abgeschlossen“ erfordert einen Trainingsstart. „Ausgefallen“ kann ohne Start gespeichert werden; dann sind Start, Ende und Dauer `null`. Wurde bereits trainiert und die Einheit später als ausgefallen markiert, bleiben die tatsächlich erfassten Zeiten erhalten.
+
+Die aktuelle Oberfläche schreibt keine Ergebnisdatei und öffnet keinen Dateidialog. Die Zwischenablage ist systemweit verfügbar; sensible Trainingsdaten deshalb nur kopieren, wenn du das möchtest. Es gibt keine automatische Synchronisation und keine Cloud-Anbindung.
+
+> **Hinweis zur früheren Dateivariante:** `PlanFileReader`, `ResultFileWriter` und ihre Tests auf niedriger Ebene sind aus der vorherigen Version erhalten. Die aktuelle Oberfläche ruft sie nicht mehr auf und besitzt keine `OpenDocument`- oder `CreateDocument`-Launcher mehr.
 
 ## Tests
 
@@ -101,26 +113,41 @@ Eine noch laufende Sitzung kann nicht exportiert werden. „Abgeschlossen“ erf
 
 ### Instrumentierte Tests
 
-- `ImportInstrumentedTest`: echter `ContentResolver`-Import, Validierung vor Room und Ersetzen-Schutz
-- `ExportInstrumentedTest`: Ergebnis-Mapping, UTF-8-Datei-/Content-Ziele sowie Race-, Lese- und Schreibfehlerfälle
-- `ContentResolverExportInstrumentedTest`: produktiver `ResultFileWriter` über einen echten Debug-`ContentProvider` und `ContentResolver`, inklusive Leer-Schreibzugriff, Nichtleer-Verweigerung, Metadaten-/Descriptor-Fehlern, Lock-Konkurrenz und Device-Fehlern
+- `ClipboardGatewayInstrumentedTest`: echter Android-Clipboard-Roundtrip mit UTF-8-JSON und Label, Readback, Fokusablehnung sowie URI-/Intent-Clips ohne Provider-I/O
+- `ClipboardViewModelInstrumentedTest`: JSON-Textimport ohne Datei, Validierungsfehler, erneute Exportprüfung, Schreibfehler sowie die Sperre gegen einen Reimport zwischen Prüfung und Schreiben
+- `ImportDraftRotationInstrumentedTest`: großer Entwurf im ViewModelStore über Rotation und bewusst leerer Entwurf in einem neuen Store nach Prozessneustart
+- `ImportDraftUiRotationInstrumentedTest`: kleiner Entwurf über eine echte Activity-Recreation einschließlich Compose-Dialog
+- `ImportInstrumentedTest`: Validierung vor Room und Ersetzen-Schutz; zusätzlich Bestandstest des früheren Datei-Lesers
+- `ExportInstrumentedTest` und `ContentResolverExportInstrumentedTest`: Bestandstests der nicht mehr von der UI aufgerufenen Datei-Helfer
 - `RestartInstrumentedTest`: Room und Timer nach tatsächlichem Schließen/Neueröffnen der Datenbank
 - `MigrationInstrumentedTest`: echte Room-Migrationen 1→5 und 4→5 inklusive Schema-Validierung, Revisions-Backfill, Legacy-FINISHED-Schutz sowie Pending-/bestätigter Signale und Blank-ID-Fällen
 - `TimerServiceInstrumentedTest`: realer Foreground Service bis zum persistierten `FINISHED`-Zustand, Schutz vor fremden/veralteten Identitäten und stabile Legacy-Timer-ID
 - `TrainingViewModelInstrumentedTest`: Klick-Zeit-Identität bei sofortiger Pause und atomares Finish nach einem queued Timerstart
 - `TimerSignalDeliveryInstrumentedTest`: Outbox bei Timer-Ersetzung, generationsbezogener Reimport-Stornierung, Blank-ID-Schutz und Wiederholung nach einem Fehler vor der Bestätigung
-- `UiSmokeInstrumentedTest`: realer Compose-Ablauf inklusive Activity-Recreate und fünf Screenshot-Aufnahmen
+- `UiSmokeInstrumentedTest`: realer Compose-Ablauf mit Clipboard-Import und -Export, Activity-Recreate, Lebenszyklus- und Navigationsprüfung des Bildschirmflags sowie sechs Screenshot-Aufnahmen
 
-Die instrumentierten Tests benötigen ein Gerät mit Android 8.0 oder neuer. Sie automatisieren nicht den systemeigenen Dateidialog. Import und Datei-Export verwenden Datei-URIs; die zusätzliche Export-Suite ruft den produktiven Schreiber über einen echten `ContentResolver` und einen nur im Debug-APK registrierten Test-`ContentProvider` auf. Dieser Provider ist nicht exported und fehlt im Release-Manifest. Der Service-Test setzt voraus, dass kein fremder Timer aktiv ist. Der UI-Test wird übersprungen, wenn heute bereits ein Plan vorhanden ist; auf Android 10+ erteilt er die Benachrichtigungsberechtigung auf dem Testgerät und legt Screenshots unter `Download/VivaTraining/<runId>/` ab.
+Die instrumentierten Tests benötigen ein Gerät mit Android 8.0 oder neuer. Der Clipboard-Systemtest benötigt eine fokussierte Activity, weil Android Lesezugriffe im Hintergrund einschränkt. Der Service-Test setzt voraus, dass kein fremder Timer aktiv ist. Der UI-Test wird übersprungen, wenn heute bereits ein Plan vorhanden ist; auf Android 10+ erteilt er die Benachrichtigungsberechtigung auf dem Testgerät und legt Screenshots unter `Download/VivaTraining/<runId>/` ab.
 
 ### Verifizierter Abschlussstand
 
-Der vollständige Befehl `./gradlew clean :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug :app:connectedDebugAndroidTest` wurde auf dem Pixel-7-Emulator (Android 14) erfolgreich ausgeführt:
+Der vollständige Befehl `./gradlew clean :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug :app:connectedDebugAndroidTest` wurde erfolgreich abgeschlossen: **BUILD SUCCESSFUL in 2m 44s**, 135 Tasks (68 ausgeführt, 63 aus dem Cache, 4 up-to-date).
 
-- **25 Unit-Tests:** 0 Fehler, 0 übersprungen; zusätzlich mit `--rerun-tasks` vollständig erneut ausgeführt
-- **39 instrumentierte Tests:** 0 Fehler, 0 übersprungen
-- **Lint:** 0 Fehler, 22 Warnungen; die Hinweise stehen in `app/build/reports/lint-results-debug.html`
-- **APKs:** `app/build/outputs/apk/debug/app-debug.apk` und `app/build/outputs/apk/release/app-release-unsigned.apk`
+- **25 Unit-Tests:** 0 Fehler, 0 Errors, 0 übersprungen. Zusätzlich mit `--rerun-tasks` tatsächlich ausgeführt: 30 Tasks, **BUILD SUCCESSFUL in 1m 2s**.
+- **47 instrumentierte Tests:** 0 Fehler, 0 Errors, 0 übersprungen auf dem Pixel-7-AVD `VivaTest` mit Android 14.
+- **Lint:** 0 Fehler, 22 Warnungen (überwiegend Hinweise zu Gradle-Abhängigkeiten).
+- **APKs:** `app/build/outputs/apk/debug/app-debug.apk` und `app/build/outputs/apk/release/app-release-unsigned.apk`.
+
+### Signierte Test-APK
+
+Die aktuelle Release-Ausgabe wurde zipalignt und lokal test-signiert:
+
+- Datei: `app/build/outputs/apk/release/viva-training-test-signed.apk`
+- SHA-256: `2d6a195dc2f8503f1d8a72287ca3f9239349c3d20fd05cfa89e885167a1079c1`
+- `apksigner verify`: **v2 und v3 erfolgreich**, ein Signer (`CN=Android Debug`)
+- Installation mit `adb install -r` auf dem Android-14-Emulator: **Success**
+- anschließender Release-Kaltstart von `de.viva.training/.MainActivity`: erfolgreich, kein App-Crash
+
+**Wichtig:** Diese APK ist ausschließlich für Tests und direkte Installation gedacht. Der Debug-Schlüssel ist nicht für Play Store oder produktive Verteilung geeignet. Für eine echte Verteilung muss dieselbe Anwendung mit einem sicher verwahrten eigenen Release-Schlüssel signiert werden. Die APK und der Keystore sind nicht im Git-Repository enthalten.
 
 ## Projektstruktur
 
@@ -128,7 +155,7 @@ Der vollständige Befehl `./gradlew clean :app:testDebugUnitTest :app:assembleDe
 app/src/main/java/de/viva/training/
 ├── data/
 │   ├── dto/          # kotlinx.serialization Plan- und Ergebnis-DTOs
-│   ├── file/         # UTF-8 OpenDocument-Leser / CreateDocument-Schreiber
+│   ├── file/         # Bestand: frühere Datei-Helfer, von der UI nicht aufgerufen
 │   ├── local/        # Room-Entities, DAOs und Datenbank
 │   ├── PlanJson.kt   # strenges JSON-Parsing
 │   ├── PlanValidator.kt
@@ -137,8 +164,9 @@ app/src/main/java/de/viva/training/
 │   └── ResultValidator.kt
 ├── timer/            # reiner Zustandsautomat, Mapper, Service, Ton/Vibration
 ├── ui/               # Compose-Screens und Material-3-Komponenten
+│   └── components/   # u. a. KeepScreenOn und Importdialog
 ├── viewmodel/        # Home-, Training- und Export-ViewModels
-└── util/BerlinTime.kt
+└── util/             # BerlinTime und ClipboardGateway
 ```
 
 Weitere Annahmen und Fachregeln stehen in [`docs/ANNAHMEN.md`](docs/ANNAHMEN.md).

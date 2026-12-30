@@ -1,7 +1,6 @@
 package de.viva.training.viewmodel
 
 import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -14,7 +13,6 @@ import de.viva.training.data.PlanJson
 import de.viva.training.data.PlanValidator
 import de.viva.training.data.TrainingRepository
 import de.viva.training.data.dto.PlanFileDto
-import de.viva.training.data.file.PlanFileReader
 import de.viva.training.data.local.PlanEntity
 import de.viva.training.data.local.PlanWithExercises
 import de.viva.training.data.local.TrainingSessionEntity
@@ -33,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.time.LocalDate
 
@@ -44,6 +43,8 @@ data class HomeUiState(
     val session: TrainingSessionEntity? = null,
     val loading: Boolean = true,
     val importing: Boolean = false,
+    /** Nur ViewModel-Speicher: übersteht Rotation, aber keine Binder-großen Saved-State-Daten. */
+    val importDraft: String = "",
     val errors: List<String> = emptyList(),
     val pendingImport: PendingImport? = null,
     val message: String? = null
@@ -52,7 +53,6 @@ data class HomeUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val repository: TrainingRepository,
-    private val fileReader: PlanFileReader,
     private val timerCommander: TimerCommander,
     private val clock: Clock = Clock.system(BerlinTime.zone)
 ) : ViewModel() {
@@ -109,12 +109,24 @@ class HomeViewModel(
         }
     }
 
-    fun importUri(uri: Uri) {
+    fun updateImportDraft(value: String) {
+        _ui.update { it.copy(importDraft = value) }
+    }
+
+    /** Importiert einen vollständigen JSON-Text aus der Zwischenablage oder einem Textfeld. */
+    fun importJson(json: String) {
         if (_ui.value.importing) return
         _ui.update { it.copy(importing = true, errors = emptyList(), message = null) }
         viewModelScope.launch {
             try {
-                val json = withContext(Dispatchers.IO) { fileReader.read(uri) }
+                if (json.isBlank()) {
+                    throw PlanImportException(
+                        listOf("Füge zuerst den vollständigen JSON-Plan aus der Zwischenablage oder dem Textfeld ein.")
+                    )
+                }
+                if (json.toByteArray(StandardCharsets.UTF_8).size > MAX_JSON_BYTES) {
+                    throw PlanImportException(listOf("Der JSON-Text ist größer als 2 MB und wird nicht importiert."))
+                }
                 val plan = withContext(Dispatchers.Default) {
                     val parsed = PlanJson.parse(json)
                     val errors = PlanValidator().validate(parsed)
@@ -167,7 +179,10 @@ class HomeViewModel(
             expectedConflicts = expectedConflicts
         )
         _ui.update {
-            it.copy(message = "Plan „${plan.title ?: plan.sessionId}“ wurde lokal gespeichert.")
+            it.copy(
+                message = "Plan „${plan.title ?: plan.sessionId}“ wurde lokal gespeichert.",
+                importDraft = ""
+            )
         }
         // Die Transaktion liefert genau den tatsächlich gelöschten Timer, nicht eine alte Momentaufnahme.
         if (importResult.clearedTimer != null) {
@@ -197,13 +212,14 @@ class HomeViewModel(
     fun dismissMessage() = _ui.update { it.copy(message = null) }
 
     companion object {
+        private const val MAX_JSON_BYTES = 2 * 1024 * 1024
+
         fun factory(context: Context, repository: TrainingRepository): ViewModelProvider.Factory {
             val appContext = context.applicationContext
             return viewModelFactory {
                 initializer {
                     HomeViewModel(
                         repository,
-                        PlanFileReader(appContext.contentResolver),
                         AndroidTimerCommander(appContext)
                     )
                 }
