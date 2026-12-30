@@ -1,0 +1,140 @@
+{
+  "schema": "viva-training-result@1",
+  "sessionId": "session-2026-01-12-kraft-a-01",
+  "date": "2026-01-12",
+  "location": "VIVA Studio",
+  "unit": "Kraft A",
+  "programWeek": 3,
+  "status": "Abgeschlossen",
+  "startedAt": "2026-01-12T17:30:00+01:00",
+  "endedAt": "2026-01-12T18:05:30+01:00",
+  "durationSeconds": 2130,
+  "rpe": 7,
+  "note": "Gute Einheit. Rudern wegen Zeitmangel ausgelassen.",
+  "exercises": [
+    {
+      "exerciseIndex": 0,
+      "name": "Kniebeuge mit Langhantel",
+      "target": "Beine und Rumpf",
+      "status": "Abgeschlossen",
+      "sets": [
+        {
+          "setIndex": 0,
+          "completed": true,
+          "weightKg": 40.0,
+          "reps": 8,
+          "workSeconds": null,
+          "rir": 2
+        },
+        {
+          "setIndex": 1,
+          "completed": true,
+          "weightKg": 42.5,
+          "reps": 10,
+          "workSeconds": null,
+          "rir": 1
+        },
+        {
+          "setIndex": 2,
+          "completed": true,
+          "weightKg": 42.5,
+          "reps": 9,
+          "workSeconds": null,
+          "rir": 1
+        }
+      ],
+      "technique": "Sauber",
+      "painScore": 0,
+      "note": "Letzte Wiederholung kontrolliert."
+    },
+    {
+      "exerciseIndex": 1,
+      "name": "Unterarmstütz",
+      "target": "Rumpfstabilität",
+      "status": "Teilweise",
+      "sets": [
+        {
+          "setIndex": 0,
+          "completed": true,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": 45,
+          "rir": null
+        },
+        {
+          "setIndex": 1,
+          "completed": true,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": 40,
+          "rir": null
+        },
+        {
+          "setIndex": 2,
+          "completed": false,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": null,
+          "rir": null
+        }
+      ],
+      "technique": "Bitte prüfen",
+      "painScore": 2,
+      "note": "Im letzten Satz leichtes Ziehen in der Schulter, Satz ausgelassen."
+    },
+    {
+      "exerciseIndex": 2,
+      "name": "Rudern mit Kurzhanteln",
+      "target": "Oberer Rücken und Arme",
+      "status": "Nicht ausgeführt",
+      "sets": [
+        {
+          "setIndex": 0,
+          "completed": false,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": null,
+          "rir": null
+        },
+        {
+          "setIndex": 1,
+          "completed": false,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": null,
+          "rir": null
+        },
+        {
+          "setIndex": 2,
+          "completed": false,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": null,
+          "rir": null
+        }
+      ],
+      "technique": "Nicht ausgeführt",
+      "painScore": null,
+      "note": "Wegen Zeitmangel übersprungen."
+    },
+    {
+      "exerciseIndex": 3,
+      "name": "Ruhiges Ganzkörper-Dehnen",
+      "target": "Mobilität und Cooldown",
+      "status": "Abgeschlossen",
+      "sets": [
+        {
+          "setIndex": 0,
+          "completed": true,
+          "weightKg": null,
+          "reps": null,
+          "workSeconds": 30,
+          "rir": null
+        }
+      ],
+      "technique": "Sauber",
+      "painScore": 0,
+      "note": ""
+    }
+  ]
+}

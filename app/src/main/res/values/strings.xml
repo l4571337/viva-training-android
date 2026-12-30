@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VIVA Training</string>
+    <string name="timer_channel_name">Trainings-Timer</string>
+    <string name="timer_channel_description">Übungs- und Pausentimer für die laufende Trainingseinheit</string>
+    <string name="timer_notification_title">VIVA Training</string>
+    <string name="timer_notification_text">Timer wird vorbereitet …</string>
+</resources>

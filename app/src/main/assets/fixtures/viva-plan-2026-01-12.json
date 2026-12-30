@@ -1,0 +1,64 @@
+{
+  "schema": "viva-training-plan@1",
+  "sessionId": "session-2026-01-12-kraft-a-01",
+  "date": "2026-01-12",
+  "location": "VIVA Studio",
+  "unit": "Kraft A",
+  "programWeek": 3,
+  "title": "Kraft & Rumpfstabilität",
+  "note": "Kontrolliert arbeiten. Bei Schmerzen Übung abbrechen und im Ergebnis dokumentieren.",
+  "exercises": [
+    {
+      "exerciseIndex": 0,
+      "name": "Kniebeuge mit Langhantel",
+      "target": "Beine und Rumpf",
+      "sets": 3,
+      "repsMin": 8,
+      "repsMax": 10,
+      "workSeconds": null,
+      "restSeconds": 90,
+      "plannedWeightKg": 40.0,
+      "tip": "Knie folgen der Fußspitze, Rumpf bleibt Spannung.",
+      "url": "https://example.com/viva-training/kniebeuge"
+    },
+    {
+      "exerciseIndex": 1,
+      "name": "Unterarmstütz",
+      "target": "Rumpfstabilität",
+      "sets": 3,
+      "repsMin": null,
+      "repsMax": null,
+      "workSeconds": 45,
+      "restSeconds": 60,
+      "plannedWeightKg": null,
+      "tip": "Körper bildet eine Linie, nicht ins Hohlkreuz fallen.",
+      "url": null
+    },
+    {
+      "exerciseIndex": 2,
+      "name": "Rudern mit Kurzhanteln",
+      "target": "Oberer Rücken und Arme",
+      "sets": 3,
+      "repsMin": 8,
+      "repsMax": 12,
+      "workSeconds": null,
+      "restSeconds": 75,
+      "plannedWeightKg": 16.0,
+      "tip": "Schulterblätter kontrolliert zusammenführen.",
+      "url": "https://example.com/viva-training/rudern"
+    },
+    {
+      "exerciseIndex": 3,
+      "name": "Ruhiges Ganzkörper-Dehnen",
+      "target": "Mobilität und Cooldown",
+      "sets": 1,
+      "repsMin": null,
+      "repsMax": null,
+      "workSeconds": 30,
+      "restSeconds": null,
+      "plannedWeightKg": null,
+      "tip": "Ruhig atmen, ohne in den Schmerz zu dehnen.",
+      "url": null
+    }
+  ]
+}

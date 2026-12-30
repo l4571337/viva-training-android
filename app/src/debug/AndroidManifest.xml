@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Nur für instrumentierte Tests des produktiven ContentResolver-Exportpfads. -->
+        <provider
+            android:name="de.viva.training.TestExportProvider"
+            android:authorities="${applicationId}.testfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
