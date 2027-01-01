@@ -36,6 +36,7 @@
 
 ## Timer, Bildschirm und Android
 
+- Beim Start eines Übungs- oder Pausentimers öffnet die Trainingsansicht automatisch ein In-App-Pop-up mit dem vorhandenen TimerCard-Inhalt. Das X, Zurück oder ein Tipp außerhalb schließt nur diese sichtbare Ebene; Service, Countdown, Benachrichtigung und Signalauftrag bleiben unverändert. Ein Timer-Symbol in der oberen App-Leiste öffnet das Pop-up erneut. Die automatische Anzeige wird pro Timer-Identität ausgelöst, damit ein geschlossenes Pop-up nicht bei jedem Countdown-Tick wieder erscheint.
 - Der Dienst nutzt `foregroundServiceType="specialUse"`, weil ein sportlicher Übungs-/Pausentimer keinem zweckgebundenen Standardtyp wie Medienwiedergabe oder Datensynchronisation entspricht. Manifest und Play Console müssen diesen Zweck bei einer Veröffentlichung erklären und prüfen lassen.
 - Es gibt keine Boot-Berechtigung und keine Exakt-Alarm-Berechtigung. Der Dienst wird aus sichtbaren Nutzeraktionen gestartet und von Android mit `START_STICKY` neu gestartet, sofern das System ihn beendet.
 - Laufende Endzeiten werden monoton gespeichert. Der Dienst schreibt Zustandswechsel und die verbleibende Sekunde in Room. Ein Prozessneustart verändert `elapsedRealtime` nicht. Eine persistente Kernel-`boot_id` erkennt Geräte-Neustarts; dann dient die Wanduhr-Endzeit als Fallback. Ist die Boot-ID fehlend oder nicht eindeutig lesbar, wird ebenfalls konservativ die Wanduhr verwendet, statt monotone Werte unterschiedlicher Boots zu vermischen.

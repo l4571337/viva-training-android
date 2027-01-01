@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.Button
@@ -41,11 +42,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.viva.training.data.dto.SessionStatus
 import de.viva.training.data.local.TrainingSetEntity
+import de.viva.training.timer.TimerStatus
 import de.viva.training.ui.components.ExerciseCard
 import de.viva.training.ui.components.FinishSessionDialog
 import de.viva.training.ui.components.GermanErrorDialog
 import de.viva.training.ui.components.KeepScreenOn
 import de.viva.training.ui.components.TimerCard
+import de.viva.training.ui.components.TimerPopup
 import de.viva.training.ui.components.exerciseTarget
 import de.viva.training.ui.components.formatDuration
 import de.viva.training.viewmodel.TrainingViewModel
@@ -62,8 +65,11 @@ fun TrainingScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showFinishDialog by rememberSaveable { mutableStateOf(false) }
     var showFailedDialog by rememberSaveable { mutableStateOf(false) }
+    var timerPopupOpen by rememberSaveable { mutableStateOf(false) }
+    var automaticTimerKey by rememberSaveable { mutableStateOf<String?>(null) }
     val plan = state.plan
     val session = state.data.session
+    val timerKey = "${state.timer.sessionId}:${state.timer.planRevision}:${state.timer.timerId}"
 
     // Nur eine gestartete, noch nicht abgeschlossene Einheit und nur im Vordergrund wach halten.
     KeepScreenOn(enabled = session?.status == SessionStatus.IN_PROGRESS && !state.isFinal)
@@ -72,6 +78,14 @@ fun TrainingScreen(
         state.message?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.dismissMessage()
+        }
+    }
+    LaunchedEffect(timerKey, state.timer.status) {
+        if ((state.timer.status == TimerStatus.RUNNING || state.timer.status == TimerStatus.PAUSED) &&
+            automaticTimerKey != timerKey
+        ) {
+            automaticTimerKey = timerKey
+            timerPopupOpen = true
         }
     }
     LaunchedEffect(state.isFinal) {
@@ -89,6 +103,13 @@ fun TrainingScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück zur Tagesansicht")
+                    }
+                },
+                actions = {
+                    if (state.timer.status != TimerStatus.IDLE && !state.isFinal) {
+                        IconButton(onClick = { timerPopupOpen = true }) {
+                            Icon(Icons.Default.Timer, contentDescription = "Timer-Pop-up öffnen")
+                        }
                     }
                 }
             )
@@ -245,6 +266,18 @@ fun TrainingScreen(
                 }
             }
         }
+    }
+
+    if (timerPopupOpen && state.timer.status != TimerStatus.IDLE && !state.isFinal) {
+        TimerPopup(
+            timer = state.timer,
+            onDismiss = { timerPopupOpen = false },
+            onPause = viewModel::pauseTimer,
+            onResume = viewModel::resumeTimer,
+            onSkip = viewModel::skipTimer,
+            onAddSeconds = viewModel::addTimerSeconds,
+            onTestFeedback = viewModel::testFeedback
+        )
     }
 
     GermanErrorDialog(

@@ -8,8 +8,10 @@ import android.os.Build
 import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import de.viva.training.data.PlanJson
 import de.viva.training.data.dto.PlanFileDto
+import de.viva.training.timer.TimerStatus
 import de.viva.training.util.AndroidClipboardGateway
 import de.viva.training.util.BerlinTime
 import java.io.File
@@ -29,6 +32,7 @@ import org.junit.Assume
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -60,9 +64,16 @@ class UiSmokeInstrumentedTest {
             waitForText("Heute kein Training geplant")
             assertKeepScreenOn(false)
             capture(context, "empty")
-            val plan = PlanJson.parse(
+            val fixture = PlanJson.parse(
                 app.assets.open("fixtures/viva-plan-2026-01-12.json").bufferedReader().use { it.readText() }
-            ).copy(sessionId = sessionId, date = today)
+            )
+            val plan = fixture.copy(
+                sessionId = sessionId,
+                date = today,
+                exercises = fixture.exercises.map {
+                    if (it.exerciseIndex == 1) it.copy(workSeconds = 300) else it
+                }
+            )
             val planJson = Json.encodeToString(PlanFileDto.serializer(), plan)
             composeRule.activityRule.scenario.onActivity { activity ->
                 AndroidClipboardGateway(activity).writeText(planJson, "viva-ui-plan")
@@ -89,9 +100,23 @@ class UiSmokeInstrumentedTest {
             }
             capture(context, "training")
 
+            composeRule.onNodeWithText("Unterarmstütz").performScrollTo()
+            composeRule.onAllNodesWithText("Satz & Timer starten")[0].performScrollTo().performClick()
+            waitForContentDescription("Timer-Pop-up schließen")
+            capture(context, "timer-popup")
+            composeRule.onNodeWithContentDescription("Timer-Pop-up schließen").performClick()
+            composeRule.onNodeWithContentDescription("Timer-Pop-up schließen").assertDoesNotExist()
+            assertEquals(TimerStatus.RUNNING.name, runBlocking { app.repository.getTimer()?.status })
+            composeRule.onNodeWithContentDescription("Timer-Pop-up öffnen").performClick()
+            waitForContentDescription("Timer-Pop-up schließen")
+            composeRule.onNodeWithContentDescription("Timer-Pop-up schließen").performClick()
+            composeRule.onNodeWithContentDescription("Timer-Pop-up schließen").assertDoesNotExist()
+            composeRule.onNodeWithText("Kniebeuge mit Langhantel").performScrollTo()
+
             composeRule.activityRule.scenario.recreate()
             waitForText("Kniebeuge mit Langhantel")
             composeRule.waitForIdle()
+            composeRule.onNodeWithContentDescription("Timer-Pop-up schließen").assertDoesNotExist()
             assertKeepScreenOn(true)
             composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             assertKeepScreenOn(false)
@@ -148,6 +173,15 @@ class UiSmokeInstrumentedTest {
                 assertFalse(actual, "FLAG_KEEP_SCREEN_ON sollte entfernt sein")
             }
         }
+    }
+
+    private fun waitForContentDescription(description: String) {
+        composeRule.waitUntil(10_000L) {
+            composeRule.onAllNodesWithContentDescription(description)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription(description).assertIsDisplayed()
     }
 
     private fun waitForText(text: String, substring: Boolean = false) {
