@@ -418,7 +418,7 @@ class TrainingRepository(private val database: VivaDatabase) {
                     setIndex = setIndex,
                     completed = null,
                     weightKg = null,
-                    reps = null,
+                    reps = if (exercise.workSeconds == null) exercise.repsMin else null,
                     workSeconds = null,
                     rir = null
                 )

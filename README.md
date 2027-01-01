@@ -74,7 +74,7 @@ Das Beispiel ist realistisch, hat aber ein festes Datum. Für einen heutigen Tes
 1. Heutigen Plan öffnen und **Training starten** wählen. Startzeit und alle geplanten Sätze werden lokal angelegt.
 2. Die aktuelle Übung und der aktuelle Satz sind durch Text und Rahmen markiert.
 3. **Satz starten** wählen. Bei positiver `workSeconds` startet automatisch der Übungstimer.
-4. Pro Satz Gewicht, Wiederholungen **oder** Sekunden und optional RIR erfassen. Danach **Abgeschlossen** oder **Nicht ausgeführt** wählen.
+4. Pro Satz Gewicht, Wiederholungen **oder** Sekunden und optional RIR erfassen. Bei Wiederholungsübungen ist die Untergrenze aus dem Plan (bei 8–12 also 8) beim Trainingsstart bereits in jedem Satz gespeichert. Sie muss nur bei einer anderen tatsächlichen Anzahl geändert oder geleert werden; Zeitübungen bleiben unverändert. Danach **Abgeschlossen** oder **Nicht ausgeführt** wählen.
 5. Nach einem abgeschlossenen Satz startet bei positiver `restSeconds` automatisch der Pausentimer.
 6. Pro Übung Technik, Schmerz (0–10 oder keine Angabe) und Notiz erfassen. Ein hinterlegter http/https-Link öffnet eine externe Anleitung.
 7. Der Timer bietet **Start** (über den Satz), **Pause**, **Fortsetzen**, **Überspringen**, **+15 Sekunden** sowie einen Test für **Ton und Vibration**. Dieselben wichtigen Kontrollen sind in der Benachrichtigung verfügbar.
