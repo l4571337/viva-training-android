@@ -98,6 +98,46 @@ class ExportInstrumentedTest {
     }
 
     @Test
+    fun trainingstartUebernimmtWiederholungsuntergrenzeAlsEditierbarenStandard() = runBlocking {
+        val parsed = PlanJson.parse(asset("viva-plan-2026-01-12.json"))
+        val plan = parsed.copy(
+            exercises = parsed.exercises.map {
+                if (it.exerciseIndex == 2) it.copy(repsMin = 6) else it
+            }
+        )
+        repository.importPlan(plan)
+        repository.startSession(plan.sessionId, startedAt = "2026-01-12T17:30:00+01:00")
+
+        val initialSets = repository.getSessionData(plan.sessionId).sets
+        val repetitionSets = initialSets.filter { set ->
+            plan.exercises.first { it.exerciseIndex == set.exerciseIndex }.workSeconds == null
+        }
+        val timeSets = initialSets.filter { set ->
+            plan.exercises.first { it.exerciseIndex == set.exerciseIndex }.workSeconds != null
+        }
+        assertEquals(6, repetitionSets.size)
+        assertEquals(listOf(8, 8, 8, 6, 6, 6), repetitionSets.map { it.reps })
+        assertEquals(4, timeSets.size)
+        assertTrue(timeSets.all { it.reps == null && it.workSeconds == null })
+
+        repository.updateSet(repetitionSets.first().copy(reps = 11))
+        repository.finishSession(
+            sessionId = plan.sessionId,
+            status = SessionStatus.COMPLETED,
+            rpe = null,
+            note = "Standardwerte",
+            endedAt = "2026-01-12T18:05:30+01:00"
+        )
+
+        val result = repository.buildResult(plan.sessionId)
+        assertEquals(11, result.exercises[0].sets[0].reps)
+        assertEquals(8, result.exercises[0].sets[1].reps)
+        assertEquals(6, result.exercises[2].sets[0].reps)
+        assertNull(result.exercises[1].sets[0].reps)
+        assertNull(result.exercises[1].sets[0].workSeconds)
+    }
+
+    @Test
     fun ausgefalleneSitzungOhneStartExportiertAllePlanuebungen() = runBlocking {
         val plan = PlanJson.parse(asset("viva-plan-2026-01-12.json"))
         repository.importPlan(plan)

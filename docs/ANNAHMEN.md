@@ -28,6 +28,7 @@
 - Intern bedeutet `completed = null`: Satz noch nicht bearbeitet; `false`: nicht ausgeführt; `true`: abgeschlossen. Beim Export werden sowohl `null` als auch `false` zu JSON `false`.
 - Der Übungsstatus wird aus den geplanten Sätzen abgeleitet: alle abgeschlossen → **Abgeschlossen**, mindestens einer aber nicht alle → **Teilweise**, keiner → **Nicht ausgeführt**. Dadurch werden auch nie bearbeitete und übersprungene Übungen vollständig exportiert.
 - Tatsächliche Wiederholungen/Sekunden dürfen 0 oder positiv sein; leere Werte bleiben `null`. RIR wird als 0–10 oder leer angenommen. RPE und Schmerz sind 0–10 oder `null`.
+- Beim Initialisieren einer neuen Trainingssitzung wird bei Wiederholungsübungen `repsMin` als tatsächlicher Wiederholungswert jedes Satzes gespeichert. Bei einem Zielbereich von 8–12 ist also 8 vorbelegt; der Wert bleibt editierbar und wird unverändert exportiert, wenn er nicht überschrieben wird. Zeitübungen erhalten weiterhin keine Wiederholungsvorbelegung. Bereits begonnene Sitzungen werden nicht nachträglich verändert.
 - Die Technik ist standardmäßig leer. Zulässig sind nur die fünf vorgegebenen Werte einschließlich leerem Text.
 - Bei Wiederholungsübungen erzwingt Repository und Mapper `workSeconds = null`; bei Zeitübungen `reps = null`.
 - Die Sitzungsdauer ist die Differenz der ISO-8601-Zeitpunkte mit Offset und umfasst Pausen sowie Zeit im Hintergrund. Timer selbst verwenden dagegen `elapsedRealtime`.
