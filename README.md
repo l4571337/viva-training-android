@@ -78,6 +78,7 @@ Das Beispiel ist realistisch, hat aber ein festes Datum. Für einen heutigen Tes
 5. Nach einem abgeschlossenen Satz startet bei positiver `restSeconds` automatisch der Pausentimer.
 6. Pro Übung Technik, Schmerz (0–10 oder keine Angabe) und Notiz erfassen. Ein hinterlegter http/https-Link öffnet eine externe Anleitung.
 7. Der Timer bietet **Start** (über den Satz), **Pause**, **Fortsetzen**, **Überspringen**, **+15 Sekunden** sowie einen Test für **Ton und Vibration**. Dieselben wichtigen Kontrollen sind in der Benachrichtigung verfügbar.
+8. Beim Start eines Übungs- oder Pausentimers öffnet sich ein Pop-up in der App mit Countdown und denselben Steuerungen. Das **X** schließt nur das Pop-up; der Timer läuft im Hintergrund weiter. Über das **Timer-Symbol in der oberen App-Leiste** lässt sich das Pop-up wieder öffnen.
 
 Beim ersten Timer-Hinweis kann Android 13+ nach der Benachrichtigungsberechtigung fragen. Ohne Erlaubnis kann der Vordergrunddienst weiterlaufen, das System kann seine Benachrichtigung aber ausblenden. Ton/Vibration hängen zusätzlich von Geräteeinstellungen und Hardware ab.
 
@@ -124,7 +125,7 @@ Die aktuelle Oberfläche schreibt keine Ergebnisdatei und öffnet keinen Dateidi
 - `TimerServiceInstrumentedTest`: realer Foreground Service bis zum persistierten `FINISHED`-Zustand, Schutz vor fremden/veralteten Identitäten und stabile Legacy-Timer-ID
 - `TrainingViewModelInstrumentedTest`: Klick-Zeit-Identität bei sofortiger Pause und atomares Finish nach einem queued Timerstart
 - `TimerSignalDeliveryInstrumentedTest`: Outbox bei Timer-Ersetzung, generationsbezogener Reimport-Stornierung, Blank-ID-Schutz und Wiederholung nach einem Fehler vor der Bestätigung
-- `UiSmokeInstrumentedTest`: realer Compose-Ablauf mit Clipboard-Import und -Export, Activity-Recreate, Lebenszyklus- und Navigationsprüfung des Bildschirmflags sowie sechs Screenshot-Aufnahmen
+- `UiSmokeInstrumentedTest`: realer Compose-Ablauf mit Clipboard-Import und -Export, Timer-Pop-up einschließlich X-/Wiederöffnen-Prüfung, Activity-Recreate, Lebenszyklus- und Navigationsprüfung des Bildschirmflags sowie sieben Screenshot-Aufnahmen
 
 Die instrumentierten Tests benötigen ein Gerät mit Android 8.0 oder neuer. Der Clipboard-Systemtest benötigt eine fokussierte Activity, weil Android Lesezugriffe im Hintergrund einschränkt. Der Service-Test setzt voraus, dass kein fremder Timer aktiv ist. Der UI-Test wird übersprungen, wenn heute bereits ein Plan vorhanden ist; auf Android 10+ erteilt er die Benachrichtigungsberechtigung auf dem Testgerät und legt Screenshots unter `Download/VivaTraining/<runId>/` ab.
 
